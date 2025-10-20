@@ -1,0 +1,107 @@
+import os
+import math
+import subprocess
+from moviepy.editor import VideoFileClip
+
+def potong_video_dengan_teks(folder_path, durasi, satuan="menit",
+                             tampil_teks=True, posisi="top-right",
+                             font_size=24, warna="white", outline="black",
+                             margin_cm=1.0):
+    """
+    Memotong semua video di folder dan menambahkan teks Part di setiap potongan.
+    Menyediakan jarak (margin) dari tepi sekitar 1 cm.
+    """
+    # Konversi durasi
+    if satuan.lower().startswith("m"):
+        durasi_potongan = durasi * 60
+    else:
+        durasi_potongan = durasi
+
+    # Konversi cm ke piksel (≈38 piksel per cm)
+    margin_px = int(margin_cm * 38)
+
+    ekstensi_video = (".mp4", ".mov", ".avi", ".mkv", ".flv", ".wmv")
+
+    for nama_file in os.listdir(folder_path):
+        if not nama_file.lower().endswith(ekstensi_video):
+            continue
+
+        input_path = os.path.join(folder_path, nama_file)
+        print(f"\n🎞️ Memproses cepat: {nama_file}")
+
+        video = VideoFileClip(input_path)
+        total_durasi = video.duration
+        jumlah_potongan = math.ceil(total_durasi / durasi_potongan)
+
+        nama_tanpa_ext = os.path.splitext(nama_file)[0]
+        output_folder = os.path.join(folder_path, f"{nama_tanpa_ext}_parts")
+        os.makedirs(output_folder, exist_ok=True)
+
+        for i in range(jumlah_potongan):
+            start = i * durasi_potongan
+            end = min((i + 1) * durasi_potongan, total_durasi)
+            output_filename = os.path.join(output_folder, f"{nama_tanpa_ext}_part_{i+1}.mp4")
+
+            print(f"⚡ Potong cepat {i+1}: {start:.2f}s - {end:.2f}s")
+
+            cmd = [
+                "ffmpeg",
+                "-ss", str(start),
+                "-to", str(end),
+                "-i", input_path,
+                "-c:v", "libx264",
+                "-c:a", "copy",
+                "-preset", "veryfast",
+            ]
+
+            if tampil_teks:
+                teks = f"Part {i+1}"
+
+                # Posisi teks dengan margin
+                if posisi == "top-left":
+                    x, y = f"{margin_px}", f"{margin_px}"
+                elif posisi == "top-right":
+                    x, y = f"(w-text_w)-{margin_px}", f"{margin_px}"
+                elif posisi == "bottom-left":
+                    x, y = f"{margin_px}", f"(h-text_h)-{margin_px}"
+                elif posisi == "bottom-right":
+                    x, y = f"(w-text_w)-{margin_px}", f"(h-text_h)-{margin_px}"
+                elif posisi == "center":
+                    x, y = "(w-text_w)/2", "(h-text_h)/2"
+                else:
+                    x, y = "(w-text_w)/2", "(h-text_h)/2"
+
+                drawtext = (
+                    f"drawtext=text='{teks}':"
+                    f"fontcolor={warna}:fontsize={font_size}:"
+                    f"borderw=2:bordercolor={outline}:x={x}:y={y}"
+                )
+                cmd.extend(["-vf", drawtext])
+            else:
+                cmd.extend(["-c", "copy"])
+
+            cmd.extend(["-y", output_filename])
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        print(f"✅ Selesai memotong cepat: {nama_file}")
+
+    print("\n🎉 Semua video selesai diproses dengan teks dan jarak aman dari tepi!")
+
+
+# ==== Contoh Penggunaan ====
+if __name__ == "__main__":
+    folder_video = "dracin4"
+    durasi_potongan = 5      # bisa dalam detik atau menit
+    satuan_durasi = "menit"   # atau "menit"
+
+    potong_video_dengan_teks(
+        folder_path=folder_video,
+        durasi=durasi_potongan,
+        satuan=satuan_durasi,
+        tampil_teks=True,
+        posisi="top-left",     # top-left, top-right, bottom-left, bottom-right, center
+        font_size=100,
+        warna="red",
+        outline="red",
+        margin_cm=2.0           # jarak dari tepi (1 cm ≈ 38 piksel)
+    )
